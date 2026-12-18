@@ -1,0 +1,23 @@
+## Interface: 16001
+## Title: BetterAHDB
+## Notes: Full auction house scans, price history graphs (Alt-click any item) and AH prices in tooltips (|cFF99E5FF/bahdb|r)
+## Version: @project-version@
+## SavedVariables: BetterAHDBDB
+## X-License: MIT
+## X-Curse-Project-ID: 1885376
+
+Libs\LibStub\LibStub.lua
+Libs\LibDeflate\LibDeflate.lua
+
+Core.lua
+Settings.lua
+Util.lua
+Database.lua
+Suffix.lua
+Scan.lua
+UI.lua
+Tooltip.lua
+Graph.lua
+Sync.lua
+ShareLog.lua
+NetTest.lua

@@ -1,0 +1,9 @@
+package-as: BetterAHDB
+
+# The plugins (Plugins/*) are separate CurseForge projects: this zip has only BetterAHDB.
+ignore:
+  - README.md
+  - .luacheckrc
+  - .editorconfig
+  - scripts
+  - Plugins
