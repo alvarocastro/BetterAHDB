@@ -39,14 +39,15 @@ por frame para no congelar el juego).
 - `/bahdb` lista los comandos: `scan [force]`, `status`, `price`, `share`, `config`, `autoscan`, `tooltip`, `vendor`,
   `debug`, y los plugins instalados.
 
-## Plugins incluidos
+## Plugins
 
-Cada uno es un addon aparte y se publica como su propio proyecto de CurseForge (el zip de BetterAHDB no los trae).
+Cada uno es un addon aparte, con su propio repo y su propio proyecto de CurseForge (el zip de BetterAHDB no los
+trae).
 
-- **BetterAHDB_Broker** — en **Titan Panel** (o cualquier addon que muestre LibDataBroker: ChocolateBar, Bazooka,
+- **[BetterAHDB_Broker](https://github.com/alvarocastro/BetterAHDB-Broker)** — en **Titan Panel** (o cualquier addon que muestre LibDataBroker: ChocolateBar, Bazooka,
   ElvUI): un bloque "AH peers" con cuántos otros jugadores están compartiendo ahora; el tooltip dice quiénes y hace
   cuánto mandaron algo, y el click abre la ventana de `/bahdb share debug`.
-- **BetterAHDB_Crafting** — en la ventana de profesiones, debajo de los materiales de la receta elegida (y debajo de
+- **[BetterAHDB_Crafting](https://github.com/alvarocastro/BetterAHDB-Crafting)** — en la ventana de profesiones, debajo de los materiales de la receta elegida (y debajo de
   las líneas de Auctionator, si está): cuánto cuestan los materiales de un crafteo, en cuánto se vende lo que hace
   (mínimo del último scan de la casa de tu facción, por la cantidad que hace) y la ganancia después del 5% de la casa
   (sin el depósito). Cada material cuesta lo más barato entre la casa y el mercader. Los precios de los mercaderes
@@ -57,8 +58,7 @@ Cada uno es un addon aparte y se publica como su propio proyecto de CurseForge (
 
 ## Escribir un plugin
 
-Un addon con `## Dependencies: BetterAHDB` en el `.toc` (va en `Plugins/<Nombre>/`; el `.pkgmeta`
-ignora `Plugins`). Su primer línea de código:
+Un addon con `## Dependencies: BetterAHDB` en el `.toc`, en su propio repo. Su primer línea de código:
 
 ```lua
 local B = BetterAHDB
@@ -89,8 +89,17 @@ Cada plugin guarda lo suyo en sus propias SavedVariables (no en `BetterAHDBDB`),
 
 ## Desarrollo
 
+Los repos de BetterAHDB y de cada plugin, clonados uno al lado del otro en una misma carpeta:
+
+```
+BetterAHDB/            # carpeta de trabajo (no es un repo): .editorconfig, .luacheckrc y link.sh compartidos
+├── BetterAHDB/
+├── BetterAHDB_Broker/
+└── BetterAHDB_Crafting/
+```
+
 ```sh
-scripts/link.sh   # symlinks en /Applications/World of Warcraft/_forever_/Interface/AddOns: BetterAHDB y cada plugin
+./link.sh   # symlinks en /Applications/World of Warcraft/_forever_/Interface/AddOns: cada carpeta con su .toc
 ```
 
 Luego `/reload` en el juego recarga los cambios (archivos nuevos en el `.toc` requieren reiniciar el cliente).
@@ -110,8 +119,6 @@ Luego `/reload` en el juego recarga los cambios (archivos nuevos en el `.toc` re
 | `ShareLog.lua` | Ventana de debug de los precios compartidos (`/bahdb share debug`) |
 | `NetTest.lua` | Prototipo temporal para compartir scans entre jugadores: `/bahdb nettest size` (tamaño de un scan comprimido) y `nettest send [channel\|whisper\|guild] [segundos]` (límite de envío de mensajes de addon, medido con el eco propio) |
 | `Libs/` | LibStub y LibDeflate 1.0.2 (solo para `NetTest.lua`), copiadas tal cual |
-| `Plugins/BetterAHDB_Broker/` | Bloque de LibDataBroker (Titan Panel y otros); trae sus librerías: LibStub, CallbackHandler-1.0 (de Ace3) y LibDataBroker-1.1 |
-| `Plugins/BetterAHDB_Crafting/` | Costo y ganancia en la ventana de profesiones; precios de compra a mercaderes |
 
 Lint: `luacheck .` (configurado en `.luacheckrc`). El empaquetado usa el BigWigs packager (`.pkgmeta`), que
 reemplaza `@project-version@` por el tag.

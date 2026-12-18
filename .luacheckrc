@@ -1,13 +1,12 @@
 std = "lua51"
 max_line_length = 120
 self = false
-exclude_files = {".release/", "Libs/", "Plugins/*/Libs/"}
+exclude_files = {".release/", "Libs/"}
 
 -- Globals the addon defines.
 globals = {
   "BetterAHDB",
   "BetterAHDBDB",
-  "BetterAHDB_CraftingDB",
   "SLASH_BETTERAHDB1",
   "SLASH_BETTERAHDB2",
   "SlashCmdList",
@@ -17,7 +16,6 @@ globals = {
 -- WoW API and globals the addon only reads.
 read_globals = {
   "Ambiguate",
-  "AuctionatorCraftingInfoProfessionsFrame",
   "AuctionHouseFrame",
   "C_AddOns",
   "C_AuctionHouse",
@@ -26,9 +24,7 @@ read_globals = {
   "C_CVar",
   "C_GameRules",
   "C_Item",
-  "C_MerchantFrame",
   "C_Timer",
-  "C_TradeSkillUI",
   "ChatFrame_RemoveChannel",
   "CreateFrame",
   "date",
@@ -42,9 +38,6 @@ read_globals = {
   "GetChannelName",
   "GetCurrentRegionName",
   "GetCursorPosition",
-  "GetMerchantItemID",
-  "GetMerchantItemInfo",
-  "GetMerchantNumItems",
   "GetServerTime",
   "GetTime",
   "hooksecurefunc",
@@ -58,7 +51,6 @@ read_globals = {
   "LeaveChannelByName",
   "LibStub",
   "NUM_CHAT_WINDOWS",
-  "ProfessionsFrame",
   "securecallfunction",
   "Settings",
   "SetItemRef",
@@ -66,6 +58,5 @@ read_globals = {
   "UIParent",
   "UnitFactionGroup",
   "UnitName",
-  "UnitReaction",
   "wipe",
 }
