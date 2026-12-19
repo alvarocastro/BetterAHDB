@@ -1,6 +1,6 @@
 -- Price history window (Alt-click any item, or /bahdb price <item>): one bar per scan (recent) or per day (30 / 180
--- days) from the lowest to the median unit price, the quantity listed in a strip below, the vendor price as a green
--- line. Hover a bar for its values. Movable, resizable (bottom right corner), Escape closes it.
+-- days) from the lowest unit price to the market value (see ns.PriceStats), the quantity listed in a strip below, the
+-- vendor price as a green line. Hover a bar for its values. Movable, resizable (bottom right corner), Escape closes it.
 local _, ns = ...
 
 local FW, FH = 640, 400 -- default and smallest window size
@@ -109,7 +109,7 @@ local function hover(f)
   GameTooltip:SetText(date(daily and "%a %b %d" or "%a %b %d %H:%M", p[1]))
   if p[3] > 0 then
     GameTooltip:AddDoubleLine("Min", ns:Money(p[2]), 1, 1, 1, 1, 1, 1)
-    GameTooltip:AddDoubleLine("Median", ns:Money(p[3]), 1, 1, 1, 1, 1, 1)
+    GameTooltip:AddDoubleLine("Market value", ns:Money(p[3]), 1, 1, 1, 1, 1, 1)
   else
     GameTooltip:AddLine("Only bids (no buyout)", 0.7, 0.7, 0.7)
   end
@@ -391,7 +391,7 @@ draw = function()
   local info = vp and ("Vendor " .. self:Money(vp)) or "No vendor price"
   local last = self:LastPrice(key, house)
   if last then
-    info = ("%s    %s AH %s ago: min %s, median %s, %s listed"):format(info, faction, self:Age(last[1]),
+    info = ("%s    %s AH %s ago: min %s, market value %s, %s listed"):format(info, faction, self:Age(last[1]),
                                                                        self:Money(last[2]), self:Money(last[3]),
                                                                        self:Num(last[4]))
   end
@@ -419,7 +419,7 @@ draw = function()
   end
   frame.points = pts
 
-  -- price scale: lowest min to the highest median (its 95th percentile when there are many, so one silly listing
+  -- price scale: lowest min to the highest market value (its 95th percentile when there are many, so one silly listing
   -- doesn't flatten everything), the vendor price too when it's close
   local lo, meds = nil, {}
   for _, p in ipairs(pts) do
@@ -498,12 +498,13 @@ draw = function()
     end
   end
 
-  -- typical price over the last week / month (median of the daily medians), lowest min in the range shown
+  -- typical price over the last week / month (median of the daily market values), lowest min in the range shown
   local _, med7 = self:Typical(key, house, 7)
   local _, med30 = self:Typical(key, house, 30)
   local low
   for _, p in ipairs(pts) do if p[2] > 0 and (not low or p[2] < low[2]) then low = p end end
-  local parts = {("7 day median %s"):format(self:Money(med7)), ("30 day median %s"):format(self:Money(med30))}
+  local parts = {("7 day market value %s"):format(self:Money(med7)),
+                 ("30 day market value %s"):format(self:Money(med30))}
   if low then parts[#parts + 1] = ("lowest %s (%s ago)"):format(self:Money(low[2]), self:Age(low[1])) end
   frame.stats:SetText(table.concat(parts, "    "))
 end

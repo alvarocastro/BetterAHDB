@@ -1,10 +1,19 @@
 -- Small helpers shared by the modules.
 local _, ns = ...
 
--- Copper with the gold/silver/copper icons; "?" for nil.
+-- Copper with the gold/silver/copper icons, "?" for nil: "1 [g] 05 [s] 03 [c]", small coins, a space between each
+-- number and its coin, silver and copper with two digits after a larger coin.
+local COIN = "%s |TInterface\\MoneyFrame\\UI-%sIcon:12:12:0:0|t"
+
 function ns:Money(copper)
   if not copper then return "?" end
-  return C_CurrencyInfo.GetCoinTextureString(math.floor(copper + 0.5))
+  copper = math.floor(copper + 0.5)
+  local g, s, c = math.floor(copper / 10000), math.floor(copper / 100) % 100, copper % 100
+  local parts = {}
+  if g > 0 then parts[#parts + 1] = COIN:format(g, "Gold") end
+  if g > 0 or s > 0 then parts[#parts + 1] = COIN:format(g > 0 and ("%02d"):format(s) or s, "Silver") end
+  parts[#parts + 1] = COIN:format((g > 0 or s > 0) and ("%02d"):format(c) or c, "Copper")
+  return table.concat(parts, " ")
 end
 
 -- "5m", "3h", "2d" since a server timestamp.
@@ -54,16 +63,20 @@ function ns:Num(n)
   return (s:gsub("^,", ""))
 end
 
--- Min and quantity weighted median of a list of {unitPrice, quantity}; 0, 0 for an empty list.
+-- Market value: the quantity weighted median of the cheapest MARKET_SHARE of the units listed, so dear listings that
+-- never sell don't pull it up. The same for everyone (it's saved and shared already computed).
+ns.MARKET_SHARE = 0.25
+
+-- Min and market value of a list of {unitPrice, quantity}; 0, 0 for an empty list.
 function ns:PriceStats(units)
   if #units == 0 then return 0, 0 end
   table.sort(units, function(a, b) return a[1] < b[1] end)
   local total = 0
   for _, u in ipairs(units) do total = total + u[2] end
-  local half, seen = total / 2, 0
+  local mid, seen = total * ns.MARKET_SHARE / 2, 0 -- the median of the cheapest share is that far into the list
   for _, u in ipairs(units) do
     seen = seen + u[2]
-    if seen >= half then return units[1][1], u[1] end
+    if seen >= mid then return units[1][1], u[1] end
   end
   return units[1][1], units[#units][1]
 end

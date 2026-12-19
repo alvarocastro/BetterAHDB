@@ -32,7 +32,7 @@
 local addonName, ns = ...
 
 local PREFIX = "BAHDB"
-local VERSION = 1
+local VERSION = 2 -- 2: the median is the market value (ns.PriceStats); version 1 peers are ignored
 local MSG_LEN = 255
 local SEND_INTERVAL = 20 -- seconds between messages, +-25%
 local JOIN_DELAY = 15 -- seconds after login, so the default channels (General, Trade...) keep their numbers

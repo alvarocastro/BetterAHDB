@@ -7,15 +7,61 @@ ns.prefix = "|cFF99E5FFBetterAHDB:|r "
 -- ns.version: see Plugins below (the packager substitutes @project-version@ with the release tag; a source checkout
 -- keeps the placeholder and says "dev")
 
+-- Choices for the color of each tooltip line's label (the price itself is white) and of the stack size after it:
+-- {value, name, hex RRGGBB}. Yellow is the tooltip's usual label color.
+ns.colorChoices = {
+  {"yellow", "Yellow", "ffd100"},
+  {"white", "White", "ffffff"},
+  {"grey", "Grey", "a0a0a0"},
+  {"green", "Green", "1eff00"},
+  {"lightblue", "Light blue", "87abff"}, -- the game's LIGHTBLUE_FONT_COLOR (set from it below)
+  {"cyan", "Cyan", "99e5ff"},
+  {"blue", "Blue", "3a9bff"},
+  {"orange", "Orange", "ff8000"},
+  {"purple", "Purple", "c77dff"},
+}
+if LIGHTBLUE_FONT_COLOR and LIGHTBLUE_FONT_COLOR.GenerateHexColor then
+  ns.colorChoices[5][3] = LIGHTBLUE_FONT_COLOR:GenerateHexColor():sub(3) -- "ffRRGGBB"
+end
+local colors = {}
+for _, c in ipairs(ns.colorChoices) do colors[#colors + 1] = {c[1], ("|cff%s%s|r"):format(c[3], c[2])} end
+
 -- BetterAHDB's own settings: the options panel's main page and the /bahdb on/off commands (see Settings.lua)
 ns.settingSpecs = {
+  {header = "Scanning"},
   {key = "autoScan", label = "Full scan when opening the AH", command = "autoscan", default = true,
    tooltip = "When the 15 min cooldown is over. Holding Shift while opening the AH skips it."},
-  {key = "tooltip", label = "AH prices in item tooltips", command = "tooltip", default = true},
-  {key = "vendor", label = "Vendor sell price in item tooltips", command = "vendor", default = true},
-  {key = "share", label = "Share prices with other players of the addon", default = true,
-   tooltip = "Over a hidden chat channel. /bahdb share: what was sent and received this session.",
+
+  {header = "Item tooltips"},
+  {key = "vendor", label = "Vendor price", command = "vendor", default = true,
+   tooltip = "What a vendor pays for the item."},
+  {key = "vendorColor", label = "Vendor color", options = colors, default = "yellow", parent = "vendor"},
+  {key = "tooltip", label = "Auction price", command = "tooltip", default = true,
+   tooltip = "The lowest price at your faction's auction house, from the last scan."},
+  {key = "ahColor", label = "Auction color", options = colors, default = "yellow", parent = "tooltip"},
+  {key = "scanInfo", label = "Scan age and quantity listed", command = "scaninfo", default = true, parent = "tooltip",
+   tooltip = "How long ago the price was scanned and how many were listed, next to the auction price."},
+  {key = "market", label = "Market value", command = "market", default = false, parent = "tooltip",
+   tooltip = "The median of the cheapest 25% of the units listed: what it usually sells for. On random suffix gear, "
+     .. "also the range of all the item's suffixes."},
+  {key = "typical", label = "7 day range", command = "typical", default = false, parent = "tooltip",
+   tooltip = "The usual lowest price - the usual market value over the last 7 days, once there are 3 days with "
+     .. "prices."},
+  {key = "neutral", label = "Neutral auction price", command = "neutral", default = false, parent = "tooltip",
+   tooltip = "The same lines for the neutral auction house."},
+  {key = "neutralColor", label = "Neutral auction color", options = colors, default = "yellow", parent = "neutral"},
+  {key = "stackColor", label = "Stack size color", options = colors, default = "lightblue",
+   tooltip = "The \"x10\" after the labels while holding Shift over a stack."},
+  {key = "historyHint", label = "Alt-click hint", command = "hint", default = false, parent = "tooltip",
+   tooltip = "An \"Alt-click: price history\" line under the prices."},
+
+  {header = "Scan sharing"},
+  {key = "share", label = "Share scans with other players", default = true,
+   tooltip = "Players using BetterAHDB share their latest prices with each other all the time, as a peer network, so "
+     .. "your prices stay up to date even when you haven't scanned in a while.",
    onChange = function(self) self:ApplyShare() end}, -- its command is Sync.lua's /bahdb share
+
+  {header = "Troubleshooting"},
   {key = "debug", label = "Debug output in chat", command = "debug", default = false},
 }
 
@@ -71,8 +117,8 @@ end)
 
 -- Plugins -----------------------------------------------------------------------------------------------------------
 -- A plugin is a separate addon with "## Dependencies: BetterAHDB" that uses the global BetterAHDB. What it can count
--- on is listed in the README ("Escribir un plugin"). API_VERSION goes up only when one of those changes in a way that breaks
--- plugins; additions don't change it.
+-- on is listed in the README ("Writing a plugin"). API_VERSION goes up only when one of those changes in a way that
+-- breaks plugins; additions don't change it.
 
 ns.API_VERSION = 1
 ns.plugins = {} -- addon name -> version, in load order in pluginOrder

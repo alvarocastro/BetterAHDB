@@ -9,18 +9,20 @@ local hasPanel = Settings and Settings.RegisterVerticalLayoutCategory and Settin
                    Settings.CreateCheckbox and true
 
 local categories = {} -- owner (addon name) -> Settings category
-local registry = {} -- owner -> key -> {spec = spec, db = table, setting = Settings setting or nil}
+local layouts = {} -- owner -> its category's layout (for section headers)
+local registry = {} -- owner -> key -> {spec = spec, db = table, setting = Settings setting or nil, init = its control}
 
 -- Created on first use: BetterAHDB's own, then plugins' as subcategories of it (BetterAHDB declares its settings in its
 -- ADDON_LOADED, before any plugin loads).
 local function category(owner, title)
   if not hasPanel then return nil end
   if not categories[addonName] then
-    categories[addonName] = Settings.RegisterVerticalLayoutCategory("BetterAHDB")
+    categories[addonName], layouts[addonName] = Settings.RegisterVerticalLayoutCategory("BetterAHDB")
     Settings.RegisterAddOnCategory(categories[addonName])
   end
   if not categories[owner] then
-    categories[owner] = Settings.RegisterVerticalLayoutSubcategory(categories[addonName], title or owner)
+    categories[owner], layouts[owner] = Settings.RegisterVerticalLayoutSubcategory(categories[addonName],
+                                                                                   title or owner)
   end
   return categories[owner]
 end
@@ -42,38 +44,74 @@ function ns:SetSetting(owner, key, value)
   return true
 end
 
+-- On while the setting and every parent above it are on.
+local function enabled(r, owner)
+  while r do
+    if not r.db[r.spec.key] then return false end
+    r = r.spec.parent and registry[owner][r.spec.parent]
+  end
+  return true
+end
+
+-- One setting of AddSettings (cat: the panel's category, nil without the panel).
+local function addSetting(self, owner, cat, db, spec)
+  local key = spec.key
+  if db[key] == nil then db[key] = spec.default end
+  local r = {spec = spec, db = db}
+  r.changed = function(value)
+    if spec.onChange then securecallfunction(spec.onChange, self, value) end
+    self:Fire("SETTING_CHANGED", owner, key, value)
+  end
+  registry[owner][key] = r
+  if cat then
+    r.setting = Settings.RegisterAddOnSetting(cat, owner .. "_" .. key, key, db, type(spec.default), spec.label,
+                                              spec.default)
+    r.setting:SetValueChangedCallback(function(_, value) r.changed(value) end)
+    if not spec.options then
+      r.init = Settings.CreateCheckbox(cat, r.setting, spec.tooltip)
+    elseif Settings.CreateDropdown and Settings.CreateControlTextContainer then
+      r.init = Settings.CreateDropdown(cat, r.setting, function()
+        local container = Settings.CreateControlTextContainer()
+        for _, o in ipairs(spec.options) do container:Add(o[1], o[2]) end
+        return container:GetData()
+      end, spec.tooltip)
+    end
+    local parent = spec.parent and registry[owner][spec.parent]
+    if r.init and parent and parent.init and r.init.SetParentInitializer then
+      r.init:SetParentInitializer(parent.init, function() return enabled(parent, owner) end)
+    end
+  end
+  if spec.command and not spec.options then
+    self:AddCommand(spec.command, function(b, rest)
+      b:SetSetting(owner, key, b:ParseOnOff(rest, db[key]))
+      b:Print("%s: %s", spec.label, onOff(db[key]))
+    end, spec.command .. " [on|off] - " .. (spec.label:gsub("^%u", string.lower)))
+  end
+end
+
 -- owner: the addon name of whoever declares them (...'s first value); title: the panel's subcategory for a plugin's
 -- settings (BetterAHDB's own go in the main category), the addon name when nil; db: the table the values are kept in,
 -- already loaded (call it from ADDON_LOADED or later). Each spec:
 --   key = the field of db,          label = the checkbox's text,      tooltip = optional, longer explanation,
 --   default = value when db has none (written into db now),
 --   onChange = optional fn(B, value) after it changed,
---   command = optional /bahdb command name: "<command> [on|off]" sets or toggles it.
--- Only on/off (boolean) settings for now. Returns the Settings category, for a plugin that adds other controls to it
+--   command = optional /bahdb command name: "<command> [on|off]" sets or toggles it (on/off settings only),
+--   options = optional {{value, text}, ...}: a dropdown instead of a checkbox, the value being one of them,
+--   parent = optional key of an on/off setting declared before: this one is greyed out in the panel while that one
+--            (or any setting above it) is off.
+-- A spec {header = text} instead starts a section in the panel.
+-- Returns the Settings category, for a plugin that adds other controls to it
 -- (nil without the panel). Can be called again for the same owner: the settings go after the ones before.
 function ns:AddSettings(owner, title, db, specs)
   local cat = category(owner, title)
   registry[owner] = registry[owner] or {}
   for _, spec in ipairs(specs) do
-    local key = spec.key
-    if db[key] == nil then db[key] = spec.default end
-    local r = {spec = spec, db = db}
-    r.changed = function(value)
-      if spec.onChange then securecallfunction(spec.onChange, self, value) end
-      self:Fire("SETTING_CHANGED", owner, key, value)
-    end
-    registry[owner][key] = r
-    if cat then
-      r.setting = Settings.RegisterAddOnSetting(cat, owner .. "_" .. key, key, db, type(spec.default), spec.label,
-                                                spec.default)
-      r.setting:SetValueChangedCallback(function(_, value) r.changed(value) end)
-      Settings.CreateCheckbox(cat, r.setting, spec.tooltip)
-    end
-    if spec.command then
-      self:AddCommand(spec.command, function(b, rest)
-        b:SetSetting(owner, key, b:ParseOnOff(rest, db[key]))
-        b:Print("%s: %s", spec.label, onOff(db[key]))
-      end, spec.command .. " [on|off] - " .. (spec.label:gsub("^%u", string.lower)))
+    if spec.header then
+      if layouts[owner] and CreateSettingsListSectionHeaderInitializer then
+        layouts[owner]:AddInitializer(CreateSettingsListSectionHeaderInitializer(spec.header))
+      end
+    else
+      addSetting(self, owner, cat, db, spec)
     end
   end
   return cat

@@ -6,7 +6,8 @@
 --   scans = list of {ts, auctions, items}, newest last
 --   compacted = {cutoff, oldest} days of the last compaction (nothing to move while they stay the same)
 -- key: itemID (random suffix gear: all its suffixes together) or "itemID:bonusIDs" (one suffix variant, Suffix.lua).
--- Prices are unit buyouts in copper (min and median 0 when the item only had bids). Days are UTC days of server time.
+-- Prices are unit buyouts in copper (min and median 0 when the item only had bids); "median" is the market value
+-- (median of the cheapest 25% of the units listed, see ns.PriceStats). Days are UTC days of server time.
 -- Kept as strings rather than tables, as AHDB does: much smaller saved variables, faster to load.
 local _, ns = ...
 

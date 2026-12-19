@@ -12,19 +12,24 @@ per frame so the game doesn't freeze).
 - Opening the auction house starts a full scan if 15 min have passed since the last one (holding Shift while opening
   skips it). Above the auction house window, a bar shows what the scan is doing and how long it has taken (hover it
   for more detail), next to the button to scan (or how long until you can).
-- Item tooltips show the lowest and the median price from the last scan at your faction's auction house and the
-  neutral one. On random suffix gear ("of the Monkey"): that suffix's price and an "any suffix" line with all the
-  item's suffixes together (or only that line, if that suffix hasn't been seen yet).
+- Item tooltips show the vendor sell price and the lowest price from the last scan at your faction's auction house.
+  Options add, each on its own: the market value, the typical 7 day range (median of the daily lowest prices - median
+  of the daily market values, once there are at least 3 days with prices), how long ago it was scanned and how many
+  were listed, the same lines for the neutral auction house, and an "Alt-click: price history" hint. On random suffix
+  gear ("of the Monkey"): that suffix's price (with market value, also an "any suffix" line with all the item's
+  suffixes together), or the "any suffix" price if that suffix hasn't been seen yet.
+- **Market value:** the median of the cheapest 25% of the units listed (quantity weighted), so dear listings that
+  never sell don't pull it up. Fixed and the same for everyone, as it's computed when scanning, saved and shared.
+- Each tooltip line's label (Vendor, Auction, Neutral auction) has its own color, chosen in the options (yellow by
+  default); prices are white, as `1 [g] 05 [s] 03 [c]`.
 - **Alt-click any item** (bags, bank, chat links, merchant, auction house lists) or `/bahdb price <item>` (link,
-  itemID, name or part of the name) opens the price history: one bar from the lowest to the median price per scan
-  (Recent) or per day (30 / 180 days), the quantity listed below, the vendor price as a green line, and the 7 and 30
-  day medians. Hover a bar for its values. One button per auction house (Alliance, Horde, Neutral); on suffix gear,
-  "This suffix only" switches between that suffix and all of them together. The window moves, resizes from its corner
-  and closes with Escape.
-- The tooltip adds the typical 30 day range (median of the daily lowest prices - median of the daily medians) once
-  there are at least 3 days with prices.
-- The tooltip also shows the vendor sell price ("Vendor"). All tooltip prices are per unit; holding Shift over a stack
-  (bags, bank) multiplies them by the stack size ("Vendor x10", "AH x10").
+  itemID, name or part of the name) opens the price history: one bar from the lowest price to the market value per
+  scan (Recent) or per day (30 / 180 days), the quantity listed below, the vendor price as a green line, and the 7 and
+  30 day market values (medians of the daily ones). Hover a bar for its values. One button per auction house
+  (Alliance, Horde, Neutral); on suffix gear, "This suffix only" switches between that suffix and all of them
+  together. The window moves, resizes from its corner and closes with Escape.
+- All tooltip prices are per unit; holding Shift over a stack (bags, bank) multiplies them by the stack size
+  ("Vendor x10", "Auction x10"; the "x10" in its own color, light blue by default).
 - **Shared prices:** players with the addon share prices over a hidden chat channel (`BetterAHDB<world>`, e.g.
   `BetterAHDBnapve`). Each one sends a message with about 30 prices every ~20 s: first the ones from their last scan,
   then everything they have from the last 7 days (their own or received) in shuffled order; one message in 4 is about
@@ -34,10 +39,12 @@ per frame so the game doesn't freeze).
   sent and received, decoded; it logs until the end of the session. Someone with nothing new to send still sends a
   message with no prices, so others know they're connected; a player nothing has arrived from in 75 s counts as
   disconnected.
-- **Options:** in Options → AddOns → BetterAHDB (or `/bahdb config`), one checkbox per option; each plugin has its
-  own below. The same options can be changed by command (`/bahdb autoscan off`).
-- `/bahdb` lists the commands: `scan [force]`, `status`, `price`, `share`, `config`, `autoscan`, `tooltip`, `vendor`,
-  `debug`, and the installed plugins'.
+- **Options:** in Options → AddOns → BetterAHDB (or `/bahdb config`), in sections (Scanning, Item tooltips, Scan
+  sharing, Troubleshooting): a checkbox per on/off option and a dropdown per color, greyed out while the option they
+  depend on is off; each plugin has its own below. The on/off ones can also be changed by command
+  (`/bahdb autoscan off`).
+- `/bahdb` lists the commands: `scan [force]`, `status`, `price`, `share`, `config`, `autoscan`, `vendor`, `tooltip`,
+  `market`, `typical`, `scaninfo`, `neutral`, `hint`, `debug`, and the installed plugins'.
 
 ## Plugins
 
@@ -82,8 +89,11 @@ change it. Anything not in the list is internal and can change without notice.
   `B:AddCommand(name, fn, help)`, `B:ParseOnOff`, `B:ShowGraph(itemID, link)`.
 - Options: `B:AddSettings(addonName, title, table, specs)`, called from the plugin's `ADDON_LOADED` (with the table
   already loaded), adds a "title" subcategory to BetterAHDB's panel with one checkbox per spec
-  (`{key, label, tooltip, default, onChange = fn(B, value), command}`); the value lives in `table[key]` (the plugin's
-  SavedVariables), `default` is written if it's missing, and `command` creates `/bahdb <command> [on|off]`. Returns
+  (`{key, label, tooltip, default, onChange = fn(B, value), command, options}`); the value lives in `table[key]` (the
+  plugin's SavedVariables), `default` is written if it's missing, and `command` creates `/bahdb <command> [on|off]`.
+  With `options = {{value, text}, ...}` it's a dropdown instead of a checkbox (no command); with `parent = key` (an
+  on/off setting declared before) it's greyed out while that one is off. A spec `{header = text}` starts a section.
+  Returns
   the `Settings` category, to add other controls. `B:SetSetting(addonName, key, value)` changes one the way the panel
   does (runs `onChange`); event `SETTING_CHANGED(owner, key, value)`. `B:OpenSettings()`.
 - Shared prices: `B.db.share`, `B:SharePeers()`, `B:ShareStatus()`, `B:ToggleShareLog()`.
@@ -112,7 +122,7 @@ Then `/reload` in game picks up the changes (new files in the `.toc` need a clie
 |---|---|
 | `Core.lua` | Namespace, events, internal callbacks, plugin registration, saved variables, auction house key (`na-pve Horde`), commands |
 | `Settings.lua` | Options panel (Blizzard's `Settings` API) and on/off commands, for BetterAHDB and the plugins |
-| `Util.lua` | Money and time formatting, weighted min/median |
+| `Util.lua` | Money (small coins, as `1 [g] 05 [s] 03 [c]`) and time formatting, min and market value |
 | `Database.lua` | History per auction house: every scan of recent days (last 30 scans, up to 7 days) and a summary per day for 180 days, as text; compaction in batches per frame |
 | `Suffix.lua` | Random suffixes: `itemID:bonusIDs` key from the link, retry of missing links |
 | `Scan.lua` | Full scan, 15 min cooldown (in a CVar: it lasts as long as the server's limit) |
