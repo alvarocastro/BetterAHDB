@@ -16,7 +16,6 @@ local RECENT_DAYS = 7
 local DAILY_DAYS = 180
 local MAX_SCANS = 100
 local DAY = 86400
-local COMPACT_BATCH = 500 -- keys per frame
 
 ns.DAY = DAY
 ns.DAILY_DAYS = DAILY_DAYS
@@ -138,14 +137,15 @@ end
 
 -- Recording -----------------------------------------------------------------------------------------------------------
 
-local function lastTs(s) return s and tonumber((s:match("(%S+)$") or ""):match("^(%d+)")) end
+local function lastTs(s) return s and tonumber(ns.LastPoint(s):match("^(%d+)")) end
 
--- Puts p in the key's recent list, oldest first (a shared point can be newer than a scan, by the clocks' difference).
-local function insertPoint(recent, key, p)
+-- Puts p (enc: it encoded) in the key's recent list, oldest first (a shared point can be newer than a scan, by the
+-- clocks' difference).
+local function insertPoint(recent, key, p, enc)
   local s = recent[key]
   local last = lastTs(s)
   if not last or last <= p[1] then
-    recent[key] = s and (s .. " " .. encodePoint(p)) or encodePoint(p)
+    recent[key] = s and (s .. " " .. (enc or encodePoint(p))) or (enc or encodePoint(p))
     return
   end
   local list = decode(s)
@@ -160,29 +160,108 @@ local function insertPoint(recent, key, p)
   store(recent, key, list)
 end
 
--- byKey: key -> {qty = n, units = {{unitPrice, quantity}, ...}} (see Scan.lua). Returns the number of keys.
-local function addPoints(self, houseKey, ts, byKey)
-  local recent = self:House(houseKey).recent
-  local n = 0
-  for key, t in pairs(byKey) do
-    local minU, median = self:PriceStats(t.units)
-    insertPoint(recent, key, {ts, minU, median, t.qty})
-    n = n + 1
+-- Saves a scan's points: byKey = key -> {qty = n, units = {{unitPrice, quantity}, ...}} (see Scan.lua). The slow part
+-- (sorting the units, encoding) runs ns.FRAME_BUDGET_MS per frame; the points are then written all in one frame, so the
+-- saved history never has part of a scan (a /reload in between loses the scan, as it would have before it). onTrace,
+-- optional: onTrace(prepareMs, frames, writeMs). done(keys): the keys saved.
+local function savePoints(self, houseKey, ts, byKey, done, onTrace)
+  local keys = {}
+  for key in pairs(byKey) do keys[#keys + 1] = key end
+  local points, encoded, i, cpu, frames = {}, {}, 1, 0, 0
+  local function step()
+    local t0 = debugprofilestop()
+    frames = frames + 1
+    while i <= #keys and debugprofilestop() - t0 < ns.FRAME_BUDGET_MS do
+      local t = byKey[keys[i]]
+      local minU, median = self:PriceStats(t.units)
+      local p = {ts, minU, median, t.qty}
+      points[i], encoded[i] = p, encodePoint(p)
+      i = i + 1
+    end
+    cpu = cpu + debugprofilestop() - t0
+    if i <= #keys then return C_Timer.After(0, step) end
+    local t1 = debugprofilestop()
+    local recent = self:House(houseKey).recent
+    for k, key in ipairs(keys) do insertPoint(recent, key, points[k], encoded[k]) end
+    if onTrace then onTrace(cpu, frames, debugprofilestop() - t1) end
+    done(keys)
   end
-  return n
+  step()
 end
 
--- The itemIDs of a scan. Returns the number of items.
-function ns:RecordScan(houseKey, ts, auctions, byItem)
-  local nItems = addPoints(self, houseKey, ts, byItem)
-  local scans = self:House(houseKey).scans
-  scans[#scans + 1] = {ts, auctions, nItems}
-  while #scans > MAX_SCANS do table.remove(scans, 1) end
-  return nItems
+-- The itemIDs of a scan, and the scan in the scans list. done(itemIDs).
+function ns:RecordScan(houseKey, ts, auctions, byItem, done, onTrace)
+  savePoints(self, houseKey, ts, byItem, function(keys)
+    local scans = self:House(houseKey).scans
+    scans[#scans + 1] = {ts, auctions, #keys}
+    while #scans > MAX_SCANS do table.remove(scans, 1) end
+    done(keys)
+  end, onTrace)
 end
 
--- The suffix variants of a scan. Returns the number of variants.
-function ns:RecordSuffixes(houseKey, ts, byKey) return addPoints(self, houseKey, ts, byKey) end
+-- The suffix variants of a scan. done(suffix keys).
+function ns:RecordSuffixes(houseKey, ts, byKey, done, onTrace) savePoints(self, houseKey, ts, byKey, done, onTrace) end
+
+-- Deletes the scan at ts from every house (its points in recent and its entry in scans), for a scan that saved part of
+-- the auctions as if it were all of them. Returns the number of points and scans removed.
+function ns:DropScan(ts)
+  local points, scans = 0, 0
+  local mark = ("%.0f,"):format(ts)
+  for houseKey, house in pairs(self.sv.houses) do
+    for key, s in pairs(house.recent) do
+      if s:find(mark, 1, true) then
+        local list, kept = decode(s), {}
+        for _, p in ipairs(list) do
+          if p[1] == ts then points = points + 1 else kept[#kept + 1] = p end
+        end
+        if #kept < #list then store(house.recent, key, kept) end
+      end
+    end
+    for i = #house.scans, 1, -1 do
+      if house.scans[i][1] == ts then
+        table.remove(house.scans, i)
+        scans = scans + 1
+      end
+    end
+    self:Fire("HISTORY_CHANGED", houseKey)
+  end
+  return points, scans
+end
+
+ns:AddCommand("dropscan", function(self, rest)
+  local ts = tonumber(rest)
+  if not ts then return self:Print("usage: /bahdb dropscan <scan time, as saved in the scans list>") end
+  local points, scans = self:DropScan(ts)
+  self:Print("dropped the scan of %s: %d prices, %d scan entries", date("%d/%m %H:%M", ts), points, scans)
+end, "dropscan <ts> - delete a scan that saved partial data")
+
+-- Deletes the price history of every house: own scans and prices from other players (settings and the Crafting
+-- plugin's merchant prices stay). Not while a scan is saving into it.
+function ns:WipeData()
+  if self.scanState then return self:Print("a scan is in progress: delete the data once it's done") end
+  local keys = {}
+  for houseKey in pairs(self.sv.houses) do keys[#keys + 1] = houseKey end
+  wipe(self.sv.houses)
+  for _, houseKey in ipairs(keys) do self:Fire("HISTORY_CHANGED", houseKey) end
+  self:Print("deleted all price data")
+end
+
+StaticPopupDialogs.BETTERAHDB_WIPE = {
+  text = "Delete all BetterAHDB price data?\n\nEvery scan and every price received from other players, for all "
+    .. "auction houses. This can't be undone.",
+  button1 = "Delete",
+  button2 = CANCEL,
+  OnAccept = function() ns:WipeData() end,
+  showAlert = true,
+  timeout = 0,
+  whileDead = true,
+  hideOnEscape = true,
+  preferredIndex = 3,
+}
+
+function ns:ConfirmWipe() StaticPopup_Show("BETTERAHDB_WIPE") end
+
+ns:AddCommand("wipe", function(self) self:ConfirmWipe() end, "wipe - delete all price data")
 
 -- Shared prices (Sync.lua) --------------------------------------------------------------------------------------------
 -- Other players' prices go into the same history as the own scans' (not in scans: that's the own scans' list). At
@@ -209,7 +288,7 @@ end
 -- The key's newest point of the recent days {ts, min, median, qty}, nil if none.
 function ns:NewestRecent(houseKey, key)
   local h = savedHouse(self, houseKey)
-  local p = h and h.recent[key] and h.recent[key]:match("(%S+)$")
+  local p = h and h.recent[key] and ns.LastPoint(h.recent[key])
   return p and point(p)
 end
 
@@ -225,7 +304,8 @@ end
 
 -- Compaction ----------------------------------------------------------------------------------------------------------
 -- Rolls the scans of the days before the recent ones into daily entries and drops daily entries older than DAILY_DAYS,
--- a batch of keys per frame (a house has thousands). Only runs when the cutoff days moved since the last time.
+-- ns.FRAME_BUDGET_MS per frame (a house has thousands of keys), starting the frame after the call. Only runs when the
+-- cutoff days moved since the last time.
 
 local compacting = {}
 
@@ -245,8 +325,8 @@ function ns:CompactHouse(houseKey)
   local i, j, rolled, trimmed = 1, 1, 0, 0
 
   local function step()
-    local stop = i + COMPACT_BATCH
-    while i <= #keys and i < stop do
+    local t0 = debugprofilestop()
+    while i <= #keys and debugprofilestop() - t0 < ns.FRAME_BUDGET_MS do
       local key = keys[i]
       i = i + 1
       local s = house.recent[key]
@@ -274,8 +354,7 @@ function ns:CompactHouse(houseKey)
       dailyKeys = {}
       for key in pairs(house.daily) do dailyKeys[#dailyKeys + 1] = key end
     end
-    stop = j + COMPACT_BATCH
-    while j <= #dailyKeys and j < stop do
+    while j <= #dailyKeys and debugprofilestop() - t0 < ns.FRAME_BUDGET_MS do
       local key = dailyKeys[j]
       j = j + 1
       local s = house.daily[key]
@@ -298,7 +377,7 @@ function ns:CompactHouse(houseKey)
                GetTime() - start)
     self:Fire("HISTORY_CHANGED", houseKey)
   end
-  step()
+  C_Timer.After(0, step)
 end
 
 -- Reading -------------------------------------------------------------------------------------------------------------
@@ -307,7 +386,8 @@ end
 function ns:LastPrice(key, houseKey)
   local h = savedHouse(self, houseKey)
   if not h then return end
-  local p = (h.recent[key] or ""):match("(%S+)$") or (h.daily[key] or ""):match("(%S+)$")
+  local s = h.recent[key] or h.daily[key]
+  local p = s and ns.LastPoint(s)
   return p and point(p)
 end
 

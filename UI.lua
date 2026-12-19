@@ -1,13 +1,15 @@
 -- Small strip above the auction house frame: a progress bar saying what the scan is doing and for how long, and the
 -- scan button. Hovering the bar shows more detail.
 --
--- The bar fills over the whole scan (reading the auctions 0-90%, completing the gear links 90-100%). While waiting for
--- the server there's no way to know how far along it is: a block slides across the bar instead, with the time ticking,
--- so it never looks frozen.
+-- The bar fills over the whole scan (downloading and reading the auctions 0-90%, then completing the gear links
+-- 90-100%). The server doesn't say how many auctions are coming: the download's progress is against the house's last
+-- own scan (prices from other players don't say how many auctions there were). Without one ("First scan"), and until
+-- the first auctions come, there's no way to know how far along it is: a block slides across the bar instead, with the
+-- time ticking, so it never looks frozen.
 local _, ns = ...
 
 local READ_SHARE = 0.9 -- part of the bar for reading the auctions, the rest for the gear links
-local SLOW_WAIT = 30 -- seconds without data before the tooltip suggests why
+local SLOW_WAIT = 15 -- seconds without data before the tooltip suggests why (the first auctions come in ~1s)
 local COLOR = {
   running = {0.25, 0.55, 1},
   done = {0.2, 0.8, 0.2},
@@ -38,23 +40,37 @@ local function texts(self)
   if run.state == "waiting" then
     local waited = now - run.start
     local lines = {
-      "Waiting for the server to send the auctions (usually ~10s).",
+      "Waiting for the server to start sending the auctions (usually a second or two).",
       ("Gives up in %s."):format(clock(math.max(0, self.SCAN_DATA_WAIT - waited))),
     }
     if waited > SLOW_WAIT then
       lines[#lines + 1] = "|cFFFFD100Slow: another addon (AHDB, Auctionator) may have scanned in the last 15 min.|r"
     end
-    return ("Waiting for server... %s"):format(elapsed), lines
+    return ("Waiting for server - %s"):format(elapsed), lines
   end
-  local what = run.state == "links" and "Gear links" or "Reading"
-  return ("%s %d%%  %s"):format(what, math.floor((run.progress or 0) * 100), elapsed), {run.detail}
+  local pct = math.floor((run.progress or 0) * 100)
+  if run.state == "reading" then
+    -- the one part a closed AH loses
+    local warn = "|cFFFFD100Keep the auction house open until the download ends: closing it loses the scan.|r"
+    local got = run.total or 0
+    if (run.expected or 0) == 0 then
+      return ("First scan - %s"):format(elapsed),
+             {("First scan of this auction house: %s auctions so far."):format(self:Num(got)), warn}
+    end
+    return ("Scanning %d%% - %s"):format(pct, elapsed),
+           {("Scanning the auctions: %s of about %s"):format(self:Num(got), self:Num(run.expected)), warn}
+  end
+  local what = run.state == "links" and "Processing gear" or "Saving"
+  return ("%s %d%% - %s"):format(what, pct, elapsed), {run.detail}
 end
 
 local function render(self)
   local f = strip
   if not (f and f:IsShown()) then return end
   local bar = f.bar
-  local waiting = run and not run.result and run.state == "waiting"
+  -- no way to know how far along: waiting for the first auctions, or a first scan's download
+  local waiting = run and not run.result and
+                    (run.state == "waiting" or (run.state == "reading" and (run.expected or 0) == 0))
   bar.marquee:SetShown(waiting)
   local c = COLOR[run and run.result or "running"]
   bar:SetStatusBarColor(c[1], c[2], c[3])
@@ -91,19 +107,27 @@ local function create(self)
   f.button:SetPoint("RIGHT")
   f.button:SetScript("OnClick", function() self:StartScan() end)
 
+  -- the bar sits BORDER px inside a tooltip-style border, as tall as the button
+  local BORDER = 3
   local bar = CreateFrame("StatusBar", nil, f)
-  bar:SetPoint("LEFT")
-  bar:SetPoint("RIGHT", f.button, "LEFT", -4, 0)
-  bar:SetHeight(18)
+  bar:SetPoint("TOPLEFT", BORDER, -BORDER)
+  bar:SetPoint("BOTTOMRIGHT", f.button, "BOTTOMLEFT", -4 - BORDER, BORDER)
   bar:SetStatusBarTexture("Interface\\TargetingFrame\\UI-StatusBar")
   bar:SetMinMaxValues(0, 1)
   bar:SetClipsChildren(true)
   bar.bg = bar:CreateTexture(nil, "BACKGROUND")
   bar.bg:SetAllPoints()
-  bar.bg:SetColorTexture(0, 0, 0, 0.6)
+  bar.bg:SetColorTexture(0, 0, 0, 0.75)
+  -- a frame of its own above the bar: the bar clips its children
+  bar.border = CreateFrame("Frame", nil, f, "BackdropTemplate")
+  bar.border:SetPoint("TOPLEFT", bar, -BORDER, BORDER)
+  bar.border:SetPoint("BOTTOMRIGHT", bar, BORDER, -BORDER)
+  bar.border:SetFrameLevel(bar:GetFrameLevel() + 2)
+  bar.border:SetBackdrop({edgeFile = "Interface\\Tooltips\\UI-Tooltip-Border", edgeSize = 12})
+  bar.border:SetBackdropBorderColor(0.6, 0.6, 0.6)
   bar.marquee = bar:CreateTexture(nil, "ARTWORK")
   bar.marquee:SetTexture("Interface\\TargetingFrame\\UI-StatusBar")
-  bar.marquee:SetSize(50, 18)
+  bar.marquee:SetSize(50, 22 - 2 * BORDER)
   bar.marquee:Hide()
   bar.text = bar:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
   bar.text:SetPoint("CENTER")
@@ -139,31 +163,29 @@ end)
 
 ns:Listen("SCAN_STATE", function(self, state)
   local now = GetTime()
-  if state == "waiting" then run = {start = now, progress = 0} end
+  if state == "waiting" then run = {start = now, progress = 0, expected = self.scan and self.scan.expected or 0} end
   if not run then return end
   if state then
     run.state = state
+    if state == "saving" then run.detail = "Saving the prices." end
   else
     run.finish = now
   end
   render(self)
 end)
 
-ns:Listen("SCAN_PROGRESS", function(self, read, total)
+ns:Listen("SCAN_PROGRESS", function(self, read, total, expected)
   if not run then return end
-  run.progress = READ_SHARE * read / math.max(total, 1)
-  run.detail = ("Read %s of %s auctions."):format(self:Num(read), self:Num(total))
+  run.total, run.expected = total, expected
+  if expected > 0 then run.progress = READ_SHARE * math.min(1, read / expected) end
   render(self)
 end)
 
-ns:Listen("SCAN_LINKS", function(self, try, maxTries, missing, gear)
+ns:Listen("SCAN_LINKS", function(self, _, missing, gear)
   if not run then return end
   local p = gear == 0 and 1 or (gear - missing) / gear
   run.progress = READ_SHARE + (1 - READ_SHARE) * p
-  -- try 0: the links the scan read already had, before asking again
-  local retry = try > 0 and (" (try %d of %d)"):format(try, maxTries) or ""
-  run.detail = ("Completing gear links for suffix prices: %s of %s%s."):format(self:Num(gear - missing),
-                                                                               self:Num(gear), retry)
+  run.detail = ("Processing gear for suffix prices: %s of %s"):format(self:Num(gear - missing), self:Num(gear))
   render(self)
 end)
 

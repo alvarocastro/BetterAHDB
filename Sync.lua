@@ -446,19 +446,16 @@ function ns:ApplyShare()
   self:Fire("SHARE_STATE")
 end
 
--- The own scan's prices go first.
-ns:Listen("SCAN_DONE", function(self, houseKey, ts)
-  local items, suffixes = {}, {}
-  for _, key in ipairs(self:RecentKeys(houseKey)) do
-    local p = self:NewestRecent(houseKey, key)
-    if p and p[1] == ts then
-      local list = type(key) == "number" and items or suffixes
-      list[#list + 1] = key
-    end
+-- The own scan's prices go first: its keys, from the scan (not looked up in the whole history: ~30K lists).
+ns:Listen("SCAN_DONE", function(_, houseKey, _, stats)
+  local function copy(list)
+    local t = {}
+    for i, key in ipairs(list or {}) do t[i] = key end
+    return t
   end
   local qi, qs = queue(houseKey, "items"), queue(houseKey, "suffixes")
-  qi.news, qi.newsPos = shuffle(items), 1
-  qs.news, qs.newsPos = shuffle(suffixes), 1
+  qi.news, qi.newsPos = shuffle(copy(stats.itemKeys)), 1
+  qs.news, qs.newsPos = shuffle(copy(stats.suffixKeys)), 1
 end)
 
 ns:Listen("LOGIN", function(self)

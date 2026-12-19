@@ -33,7 +33,7 @@ local function scanEntries(self, houseKey)
   local ts = ("%.0f"):format(last[1])
   local entries = {}
   for key, s in pairs(h.recent) do
-    local pts, minU, median, qty = (s:match("(%S+)$") or ""):match("^(%d+),(%d+),(%d+),(%d+)$")
+    local pts, minU, median, qty = ns.LastPoint(s):match("^(%d+),(%d+),(%d+),(%d+)$")
     if pts == ts then
       local id, suffix = tostring(key):match("^(%d+)(.*)$")
       entries[#entries + 1] = {tostring(key), tonumber(id), suffix, tonumber(minU), tonumber(median), tonumber(qty)}

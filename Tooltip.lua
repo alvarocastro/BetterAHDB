@@ -26,8 +26,18 @@ local function color(settingKey)
   return tonumber(h:sub(1, 2), 16) / 255, tonumber(h:sub(3, 4), 16) / 255, tonumber(h:sub(5, 6), 16) / 255
 end
 
--- Stack size of the hovered item: item buttons (bags, bank) keep it in .count. 1 when unknown.
-local function stackCount(tt)
+-- BetterVendorPrice installed: it shows the vendor prices, built on the game's own "Sell Price" line, so that line
+-- stays and there's no Vendor line here.
+local bvp = C_AddOns.IsAddOnLoaded("BetterVendorPrice")
+ns:Listen("LOGIN", function() bvp = C_AddOns.IsAddOnLoaded("BetterVendorPrice") end)
+
+local function showVendor() return ns.db and ns.db.vendor and not bvp end
+
+-- Stack size of the hovered item: the game's "Sell Price" line is the whole stack's price, so it's that divided by
+-- the unit price; else item buttons (bags, bank) keep it in .count. 1 when unknown.
+local function stackCount(tt, data, unit)
+  local native = ns:SellLinePrice(data)
+  if native and unit and unit > 0 then return math.max(1, math.floor(native / unit + 0.5)) end
   local owner = tt.GetOwner and tt:GetOwner()
   local count = type(owner) == "table" and tonumber(owner.count)
   return count and count > 1 and count or 1
@@ -55,13 +65,13 @@ end
 local function onItemTooltip(tt, data)
   if not ns.db or not data or not data.id then return end
   local itemID = data.id
+  local unit = ns:VendorPrice(itemID)
   local shift = IsShiftKeyDown()
-  local n = shift and stackCount(tt) or 1
+  local n = shift and stackCount(tt, data, unit) or 1
   local tag = shift and (" |cff%sx%d|r"):format(hex("stackColor"), n) or "" -- |r: back to the label's color
 
-  if ns.db.vendor then
-    local unit = ns:VendorPrice(itemID)
-    if unit and unit > 0 then addLine(tt, {color("vendorColor")}, "Vendor" .. tag, ns:Money(unit * n)) end
+  if showVendor() and unit and unit > 0 and ns:IsSellable(itemID) then
+    addLine(tt, {color("vendorColor")}, "Vendor" .. tag, ns:Money(unit * n))
   end
   if not ns.db.tooltip then return end
 
@@ -88,7 +98,21 @@ local function onItemTooltip(tt, data)
   end
 end
 
-TooltipDataProcessor.AddTooltipPostCall(Enum.TooltipDataType.Item, onItemTooltip)
+-- The game's own "Sell Price" line is left out while the Vendor line is on: it replaces it (a line pre-call that
+-- returns true skips the line; the line stays in the tooltip data, for stackCount).
+if TooltipDataProcessor.AddLinePreCall and Enum.TooltipDataLineType and Enum.TooltipDataLineType.SellPrice then
+  TooltipDataProcessor.AddLinePreCall(Enum.TooltipDataLineType.SellPrice, function() return showVendor() or false end)
+end
+
+-- Registered for all tooltip types rather than for items: those calls run before each type's own, so these lines go
+-- above the ones other addons add to item tooltips (they register for items).
+if TooltipDataProcessor.AllTypes then
+  TooltipDataProcessor.AddTooltipPostCall(TooltipDataProcessor.AllTypes, function(tt, data)
+    if data and data.type == Enum.TooltipDataType.Item then onItemTooltip(tt, data) end
+  end)
+else
+  TooltipDataProcessor.AddTooltipPostCall(Enum.TooltipDataType.Item, onItemTooltip)
+end
 
 -- Redraw the open item tooltip when Shift goes down or up, so the stack prices show without moving the mouse.
 ns:On("MODIFIER_STATE_CHANGED", function(_, key)

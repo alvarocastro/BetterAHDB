@@ -29,6 +29,25 @@ function ns:ItemIDFromLink(link) return link and tonumber(link:match("item:(%d+)
 -- Vendor sell price per unit; nil while the item info isn't loaded (see ns:LoadItems), 0 when vendors don't buy it.
 function ns:VendorPrice(itemID) return (select(11, C_Item.GetItemInfo(itemID))) end
 
+-- Price of the game's "Sell Price" line of some tooltip data (the whole stack under the mouse), nil if it has none.
+function ns:SellLinePrice(data)
+  for _, line in ipairs(data and data.lines or {}) do
+    if line.type == Enum.TooltipDataLineType.SellPrice then return line.price end
+  end
+end
+
+-- Whether vendors buy the item: some have a sell price in the item data but vendors refuse them (Instant Poison in
+-- Forever), and the item's own tooltip has no "Sell Price" line. True while that tooltip isn't known yet (not cached).
+local sellable = {} -- itemID -> boolean
+function ns:IsSellable(itemID)
+  if sellable[itemID] == nil then
+    local data = C_TooltipInfo and C_TooltipInfo.GetItemByID(itemID)
+    if not data or not data.lines or #data.lines == 0 then return true end
+    sellable[itemID] = self:SellLinePrice(data) ~= nil
+  end
+  return sellable[itemID]
+end
+
 -- Loads the item info of a set of itemIDs, then calls done(left) once all loaded or after timeout seconds (left: how
 -- many still aren't).
 function ns:LoadItems(ids, done, timeout)
@@ -63,14 +82,27 @@ function ns:Num(n)
   return (s:gsub("^,", ""))
 end
 
+-- Work per frame of the jobs spread over frames (reading a scan, its gear links, saving it, compacting the history).
+ns.FRAME_BUDGET_MS = 12
+
+-- The last space separated field of s (s itself if it has no space), for the history lists ("ts,min,median,qty ...").
+-- Not s:match("(%S+)$"): Lua tries that from every position of the string, so its cost grows with the square of the
+-- fields' length over a list of a few KB, and saving a scan looks up the last field of ~28K lists.
+function ns.LastPoint(s)
+  local at = s:match(".*() ")
+  return at and s:sub(at + 1) or s
+end
+
 -- Market value: the quantity weighted median of the cheapest MARKET_SHARE of the units listed, so dear listings that
 -- never sell don't pull it up. The same for everyone (it's saved and shared already computed).
 ns.MARKET_SHARE = 0.25
 
+local function byPrice(a, b) return a[1] < b[1] end
+
 -- Min and market value of a list of {unitPrice, quantity}; 0, 0 for an empty list.
 function ns:PriceStats(units)
   if #units == 0 then return 0, 0 end
-  table.sort(units, function(a, b) return a[1] < b[1] end)
+  table.sort(units, byPrice)
   local total = 0
   for _, u in ipairs(units) do total = total + u[2] end
   local mid, seen = total * ns.MARKET_SHARE / 2, 0 -- the median of the cheapest share is that far into the list

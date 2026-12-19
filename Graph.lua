@@ -386,7 +386,7 @@ draw = function()
   else
     frame.name:SetText((link or ("item " .. id)) .. (frame.suffix and " |cFFA0A0A0(any suffix)|r" or ""))
   end
-  local vp = self:VendorPrice(id)
+  local vp = self:IsSellable(id) and self:VendorPrice(id)
   if vp == 0 then vp = nil end
   local info = vp and ("Vendor " .. self:Money(vp)) or "No vendor price"
   local last = self:LastPrice(key, house)

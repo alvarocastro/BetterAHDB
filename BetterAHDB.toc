@@ -20,4 +20,5 @@ Tooltip.lua
 Graph.lua
 Sync.lua
 ShareLog.lua
+ScanLog.lua
 NetTest.lua

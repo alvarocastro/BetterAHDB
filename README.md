@@ -28,7 +28,11 @@ per frame so the game doesn't freeze).
   30 day market values (medians of the daily ones). Hover a bar for its values. One button per auction house
   (Alliance, Horde, Neutral); on suffix gear, "This suffix only" switches between that suffix and all of them
   together. The window moves, resizes from its corner and closes with Escape.
-- All tooltip prices are per unit; holding Shift over a stack (bags, bank) multiplies them by the stack size
+- The Vendor line replaces the game's own "Sell Price" line (removed while Vendor price is on). No Vendor line for
+  items vendors refuse although they have a sell price (Instant Poison in Forever: their own tooltip has no "Sell
+  Price" line), nor when BetterVendorPrice is installed: it shows the vendor prices and the game's line stays.
+- All tooltip prices are per unit; holding Shift over a stack multiplies them by the stack size (from the game's
+  "Sell Price" line, the whole stack's price, so it works in any tooltip that has it; else the bag or bank slot's)
   ("Vendor x10", "Auction x10"; the "x10" in its own color, light blue by default).
 - **Shared prices:** players with the addon share prices over a hidden chat channel (`BetterAHDB<world>`, e.g.
   `BetterAHDBnapve`). Each one sends a message with about 30 prices every ~20 s: first the ones from their last scan,

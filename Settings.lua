@@ -99,7 +99,8 @@ end
 --   options = optional {{value, text}, ...}: a dropdown instead of a checkbox, the value being one of them,
 --   parent = optional key of an on/off setting declared before: this one is greyed out in the panel while that one
 --            (or any setting above it) is off.
--- A spec {header = text} instead starts a section in the panel.
+-- A spec {header = text} instead starts a section in the panel, and {button = text, label = ..., tooltip = optional,
+-- onClick = fn(B)} adds a button (only in the panel: give it a command of its own too).
 -- Returns the Settings category, for a plugin that adds other controls to it
 -- (nil without the panel). Can be called again for the same owner: the settings go after the ones before.
 function ns:AddSettings(owner, title, db, specs)
@@ -109,6 +110,12 @@ function ns:AddSettings(owner, title, db, specs)
     if spec.header then
       if layouts[owner] and CreateSettingsListSectionHeaderInitializer then
         layouts[owner]:AddInitializer(CreateSettingsListSectionHeaderInitializer(spec.header))
+      end
+    elseif spec.button then
+      if layouts[owner] and CreateSettingsButtonInitializer then
+        layouts[owner]:AddInitializer(CreateSettingsButtonInitializer(spec.label, spec.button, function()
+          spec.onClick(self)
+        end, spec.tooltip, true))
       end
     else
       addSetting(self, owner, cat, db, spec)

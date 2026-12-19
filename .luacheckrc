@@ -11,6 +11,7 @@ globals = {
   "SLASH_BETTERAHDB2",
   "SlashCmdList",
   "UISpecialFrames",
+  "StaticPopupDialogs",
 }
 
 -- WoW API and globals the addon only reads.
@@ -25,8 +26,11 @@ read_globals = {
   "C_GameRules",
   "C_Item",
   "C_Timer",
+  "C_TooltipInfo",
+  "CANCEL",
   "ChatFrame_RemoveChannel",
   "CreateFrame",
+  "CreateSettingsButtonInitializer",
   "CreateSettingsListSectionHeaderInitializer",
   "date",
   "debugprofilestop",
@@ -39,6 +43,7 @@ read_globals = {
   "GetChannelName",
   "GetCurrentRegionName",
   "GetCursorPosition",
+  "GetFramerate",
   "GetServerTime",
   "GetTime",
   "hooksecurefunc",
@@ -55,6 +60,7 @@ read_globals = {
   "NUM_CHAT_WINDOWS",
   "securecallfunction",
   "Settings",
+  "StaticPopup_Show",
   "SetItemRef",
   "TooltipDataProcessor",
   "UIParent",

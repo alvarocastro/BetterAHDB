@@ -34,7 +34,8 @@ ns.settingSpecs = {
 
   {header = "Item tooltips"},
   {key = "vendor", label = "Vendor price", command = "vendor", default = true,
-   tooltip = "What a vendor pays for the item."},
+   tooltip = "What a vendor pays for the item, in place of the game's own \"Sell Price\" line. Not shown for "
+     .. "items vendors don't buy, nor when BetterVendorPrice is installed (it shows the vendor prices then)."},
   {key = "vendorColor", label = "Vendor color", options = colors, default = "yellow", parent = "vendor"},
   {key = "tooltip", label = "Auction price", command = "tooltip", default = true,
    tooltip = "The lowest price at your faction's auction house, from the last scan."},
@@ -63,6 +64,9 @@ ns.settingSpecs = {
 
   {header = "Troubleshooting"},
   {key = "debug", label = "Debug output in chat", command = "debug", default = false},
+  {button = "Delete", label = "Delete all price data",
+   tooltip = "Deletes every scan and every price received from other players, for all auction houses.",
+   onClick = function(self) self:ConfirmWipe() end}, -- also /bahdb wipe (Database.lua)
 }
 
 -- Chat output -------------------------------------------------------------------------------------------------------
@@ -93,9 +97,16 @@ function ns:Listen(name, fn)
   if fired then securecallfunction(fn, self, unpack(fired, 1, fired.n)) end
 end
 
+-- For the scan debug log (ScanLog.lua): ns.listenerMs[i] = ms of SCAN_DONE's i-th listener, the last time.
 function ns:Fire(name, ...)
   if once[name] == false then once[name] = {n = select("#", ...), ...} end
-  for _, fn in ipairs(listeners[name] or {}) do securecallfunction(fn, self, ...) end
+  local timed = name == "SCAN_DONE"
+  if timed then self.listenerMs = {} end
+  for i, fn in ipairs(listeners[name] or {}) do
+    local t0 = timed and debugprofilestop()
+    securecallfunction(fn, self, ...)
+    if timed then self.listenerMs[i] = debugprofilestop() - t0 end
+  end
 end
 
 -- Blizzard events: any number of handlers per event, each called as fn(ns, ...) -------------------------------------
