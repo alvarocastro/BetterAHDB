@@ -1,136 +1,140 @@
 # BetterAHDB
 
-Escáner de la casa de subastas para **WoW Forever** (`## Interface: 16001`, API de subastas moderna).
+Auction house scanner for **WoW Forever** (`## Interface: 16001`, modern auction house API).
 
-La idea: lo simple de [AHDB](https://github.com/mooreatv/AuctionDB) (un addon sin librerías que guarda precios
-por casa de subastas y los muestra en el tooltip) con el scan completo de
-[Auctionator](https://www.curseforge.com/wow/addons/auctionator) (`C_AuctionHouse.ReplicateItems`, leído en lotes
-por frame para no congelar el juego).
+The idea: the simplicity of [AHDB](https://github.com/mooreatv/AuctionDB) (an addon with no libraries that saves
+prices per auction house and shows them in the tooltip) with the full scan of
+[Auctionator](https://www.curseforge.com/wow/addons/auctionator) (`C_AuctionHouse.ReplicateItems`, read in batches
+per frame so the game doesn't freeze).
 
-## Uso
+## Usage
 
-- Al abrir la casa de subastas se lanza un scan completo si pasaron 15 min desde el anterior (Shift al abrir lo
-  evita). Arriba de la ventana de subastas hay una barra con lo que está haciendo el scan y el tiempo que lleva
-  (pasando el mouse, más detalle), y el botón para escanear (o cuánto falta para poder).
-- Los tooltips de ítems muestran el precio mínimo y la mediana del último scan en la casa de tu facción y en la
-  neutral. En equipo con sufijo aleatorio ("of the Monkey"): el precio de ese sufijo y una línea "any suffix" con
-  todos los sufijos del ítem juntos (o solo esa, si ese sufijo todavía no se vio).
-- **Alt-click en cualquier ítem** (bolsas, banco, links del chat, mercader, listas de la casa de subastas) o
-  `/bahdb price <ítem>` (link, itemID, nombre o parte del nombre) abre el historial de precios: una barra del mínimo a
-  la mediana por scan (Recent) o por día (30 / 180 días), la cantidad listada debajo, el precio de vendedor como línea
-  verde, y las medianas de 7 y 30 días. Pasando el mouse por una barra, sus valores. Botones por casa (Alliance,
-  Horde, Neutral); en equipo con sufijo, "This suffix only" alterna entre ese sufijo y todos juntos. Se mueve, cambia
-  de tamaño desde la esquina y se cierra con Escape.
-- El tooltip agrega el rango típico de 30 días (mediana de los mínimos - mediana de las medianas diarias) cuando hay
-  al menos 3 días con precios.
-- El tooltip también muestra el precio de venta al vendedor ("Vendor"). Todos los precios del tooltip son por unidad;
-  manteniendo Shift sobre una pila (bolsas, banco) se muestran multiplicados por la pila ("Vendor x10", "AH x10").
-- **Precios compartidos:** los jugadores con el addon comparten precios por un canal de chat oculto
-  (`BetterAHDB<mundo>`, p. ej. `BetterAHDBnapve`). Cada uno manda cada ~20 s un mensaje con unos 30 precios: primero
-  los de su último scan, después todo lo que tiene de los últimos 7 días (propio o recibido) en orden mezclado; uno de
-  cada 4 mensajes es de variantes de sufijo. Lo que llega entra al historial, los gráficos y el tooltip (como mucho un
-  punto cada 3 h por ítem). Nunca se comparte historial viejo. `/bahdb share` muestra qué se mandó y recibió en la
-  sesión; `/bahdb share off` deja de participar (sale del canal); `/bahdb share debug` abre una ventana
-  (movible, de tamaño ajustable) con cada mensaje enviado y recibido, decodificado; registra hasta el fin de la sesión.
-  Quien no tiene nada nuevo para mandar manda igual un mensaje sin precios, para que se sepa que está conectado; un
-  jugador del que no llega nada en 75 s cuenta como desconectado.
-- **Opciones:** en Opciones → AddOns → BetterAHDB (o `/bahdb config`), una casilla por opción; cada plugin tiene la
-  suya debajo. Las mismas se cambian por comando (`/bahdb autoscan off`).
-- `/bahdb` lista los comandos: `scan [force]`, `status`, `price`, `share`, `config`, `autoscan`, `tooltip`, `vendor`,
-  `debug`, y los plugins instalados.
+- Opening the auction house starts a full scan if 15 min have passed since the last one (holding Shift while opening
+  skips it). Above the auction house window, a bar shows what the scan is doing and how long it has taken (hover it
+  for more detail), next to the button to scan (or how long until you can).
+- Item tooltips show the lowest and the median price from the last scan at your faction's auction house and the
+  neutral one. On random suffix gear ("of the Monkey"): that suffix's price and an "any suffix" line with all the
+  item's suffixes together (or only that line, if that suffix hasn't been seen yet).
+- **Alt-click any item** (bags, bank, chat links, merchant, auction house lists) or `/bahdb price <item>` (link,
+  itemID, name or part of the name) opens the price history: one bar from the lowest to the median price per scan
+  (Recent) or per day (30 / 180 days), the quantity listed below, the vendor price as a green line, and the 7 and 30
+  day medians. Hover a bar for its values. One button per auction house (Alliance, Horde, Neutral); on suffix gear,
+  "This suffix only" switches between that suffix and all of them together. The window moves, resizes from its corner
+  and closes with Escape.
+- The tooltip adds the typical 30 day range (median of the daily lowest prices - median of the daily medians) once
+  there are at least 3 days with prices.
+- The tooltip also shows the vendor sell price ("Vendor"). All tooltip prices are per unit; holding Shift over a stack
+  (bags, bank) multiplies them by the stack size ("Vendor x10", "AH x10").
+- **Shared prices:** players with the addon share prices over a hidden chat channel (`BetterAHDB<world>`, e.g.
+  `BetterAHDBnapve`). Each one sends a message with about 30 prices every ~20 s: first the ones from their last scan,
+  then everything they have from the last 7 days (their own or received) in shuffled order; one message in 4 is about
+  suffix variants. What arrives goes into the history, the graphs and the tooltip (at most one point every 3 h per
+  item). Old history is never shared. `/bahdb share` shows what was sent and received this session; `/bahdb share off`
+  stops taking part (leaves the channel); `/bahdb share debug` opens a window (movable, resizable) with every message
+  sent and received, decoded; it logs until the end of the session. Someone with nothing new to send still sends a
+  message with no prices, so others know they're connected; a player nothing has arrived from in 75 s counts as
+  disconnected.
+- **Options:** in Options → AddOns → BetterAHDB (or `/bahdb config`), one checkbox per option; each plugin has its
+  own below. The same options can be changed by command (`/bahdb autoscan off`).
+- `/bahdb` lists the commands: `scan [force]`, `status`, `price`, `share`, `config`, `autoscan`, `tooltip`, `vendor`,
+  `debug`, and the installed plugins'.
 
 ## Plugins
 
-Cada uno es un addon aparte, con su propio repo y su propio proyecto de CurseForge (el zip de BetterAHDB no los
-trae).
+Each one is a separate addon, with its own repo and its own CurseForge project (the BetterAHDB zip doesn't include
+them).
 
-- **[BetterAHDB_Broker](https://github.com/alvarocastro/BetterAHDB-Broker)** — en **Titan Panel** (o cualquier addon que muestre LibDataBroker: ChocolateBar, Bazooka,
-  ElvUI): un bloque "AH peers" con cuántos otros jugadores están compartiendo ahora; el tooltip dice quiénes y hace
-  cuánto mandaron algo, y el click abre la ventana de `/bahdb share debug`.
-- **[BetterAHDB_Crafting](https://github.com/alvarocastro/BetterAHDB-Crafting)** — en la ventana de profesiones, debajo de los materiales de la receta elegida (y debajo de
-  las líneas de Auctionator, si está): cuánto cuestan los materiales de un crafteo, en cuánto se vende lo que hace
-  (mínimo del último scan de la casa de tu facción, por la cantidad que hace) y la ganancia después del 5% de la casa
-  (sin el depósito). Cada material cuesta lo más barato entre la casa y el mercader. Los precios de los mercaderes
-  (hilo, viales, fundente) se anotan al hablarles, con el descuento por reputación del personaje (en WoW Forever, 10%
-  desde Honorable): cada personaje usa el precio más bajo que vio él, o el precio sin descuento que vio otro personaje
-  de la cuenta en un mercader de su bando o neutral. Pasando el mouse, el detalle por material: de dónde sale el
-  precio, el descuento y el precio de la otra fuente. `/bahdb crafting [on|off]`.
+- **[BetterAHDB_Broker](https://github.com/alvarocastro/BetterAHDB-Broker)**: in **Titan Panel** (or any addon that
+  shows LibDataBroker: ChocolateBar, Bazooka, ElvUI), an "AH peers" block with how many other players are sharing
+  right now; its tooltip says who and how long ago they sent something, and clicking it opens the
+  `/bahdb share debug` window.
+- **[BetterAHDB_Crafting](https://github.com/alvarocastro/BetterAHDB-Crafting)**: in the professions window, under
+  the materials of the selected recipe (and under Auctionator's lines, if it's installed): what the materials of one
+  craft cost, what its result sells for (lowest price from the last scan at your faction's auction house, times the
+  quantity it makes) and the profit after the auction house's 5% cut (deposit not included). Each material costs the
+  cheaper of the auction house and the merchant. Merchant prices (thread, vials, flux) are recorded when you talk to
+  the merchant, with the character's reputation discount (in WoW Forever, 10% from Honored): each character uses the
+  lowest price it saw itself, or the undiscounted price another character of the account saw at a merchant of its
+  faction or a neutral one. Hovering shows the detail per material: where the price comes from, the discount and the
+  other source's price. `/bahdb crafting [on|off]`.
 
-## Escribir un plugin
+## Writing a plugin
 
-Un addon con `## Dependencies: BetterAHDB` en el `.toc`, en su propio repo. Su primer línea de código:
+An addon with `## Dependencies: BetterAHDB` in its `.toc`, in its own repo. Its first line of code:
 
 ```lua
 local B = BetterAHDB
-if not B:RegisterPlugin(..., 1) then return end -- 1: la versión de la API para la que está escrito
+if not B:RegisterPlugin(..., 1) then return end -- 1: the API version it's written for
 ```
 
-Si la versión no coincide con `B.API_VERSION`, BetterAHDB avisa en el chat qué actualizar y el plugin no hace nada.
-`API_VERSION` sube solo cuando algo de esta lista cambia de forma que rompe plugins; agregar cosas no la cambia. Lo
-que no está en la lista es interno y puede cambiar sin aviso.
+If the version doesn't match `B.API_VERSION`, BetterAHDB says in chat what to update and the plugin does nothing.
+`API_VERSION` only goes up when something in this list changes in a way that breaks plugins; adding things doesn't
+change it. Anything not in the list is internal and can change without notice.
 
-- Eventos propios, `B:Listen(nombre, fn)` (fn recibe `B` y los argumentos): `LOADED` (saved variables listas),
-  `LOGIN`, `AH_SHOW`, `AH_CLOSED`, `SCAN_STATE`, `SCAN_PROGRESS`, `SCAN_DONE(houseKey, ts, stats)`, `SCAN_FAILED`,
-  `HISTORY_CHANGED(houseKey)`, `SHARE_PEERS`, `SHARE_STATE`, `SETTING_CHANGED(dueño, key, valor)`. `LOADED` y `LOGIN` llegan aunque el plugin cargue después.
-- Eventos de Blizzard: `B:On(evento, fn)`. Un error en un `fn` no corta a los demás.
-- Precios: `B:LastPrice(key, houseKey)`, `B:RecentHistory`, `B:DailyHistory`, `B:Typical(key, houseKey, días)`,
-  `B:LastScan(houseKey)`; `B:HouseKey(facción)`, `B:PlayerFaction()`, `B:SuffixKey(link)`, `B:IsGear(itemID)`.
-- Útiles: `B:Print`, `B:Debug`, `B:Money`, `B:Age`, `B:Num`, `B:ItemIDFromLink`, `B:VendorPrice`, `B:LoadItems`,
-  `B:AddCommand(nombre, fn, ayuda)`, `B:ParseOnOff`, `B:ShowGraph(itemID, link)`.
-- Opciones: `B:AddSettings(addonName, título, tabla, specs)` desde el `ADDON_LOADED` del plugin (la tabla ya cargada)
-  agrega una subcategoría "título" al panel de BetterAHDB con una casilla por spec
-  (`{key, label, tooltip, default, onChange = fn(B, valor), command}`); el valor vive en `tabla[key]` (las
-  SavedVariables del plugin), `default` se escribe si falta, y `command` crea `/bahdb <command> [on|off]`. Devuelve la
-  categoría de `Settings` para agregar otros controles. `B:SetSetting(addonName, key, valor)` cambia uno como el panel
-  (corre `onChange`); evento `SETTING_CHANGED(dueño, key, valor)`. `B:OpenSettings()`.
-- Precios compartidos: `B.db.share`, `B:SharePeers()`, `B:ShareStatus()`, `B:ToggleShareLog()`.
+- Own events, `B:Listen(name, fn)` (fn gets `B` and the arguments): `LOADED` (saved variables ready), `LOGIN`,
+  `AH_SHOW`, `AH_CLOSED`, `SCAN_STATE`, `SCAN_PROGRESS`, `SCAN_DONE(houseKey, ts, stats)`, `SCAN_FAILED`,
+  `HISTORY_CHANGED(houseKey)`, `SHARE_PEERS`, `SHARE_STATE`, `SETTING_CHANGED(owner, key, value)`. `LOADED` and
+  `LOGIN` arrive even if the plugin loads later.
+- Blizzard events: `B:On(event, fn)`. An error in one `fn` doesn't stop the others.
+- Prices: `B:LastPrice(key, houseKey)`, `B:RecentHistory`, `B:DailyHistory`, `B:Typical(key, houseKey, days)`,
+  `B:LastScan(houseKey)`; `B:HouseKey(faction)`, `B:PlayerFaction()`, `B:SuffixKey(link)`, `B:IsGear(itemID)`.
+- Utilities: `B:Print`, `B:Debug`, `B:Money`, `B:Age`, `B:Num`, `B:ItemIDFromLink`, `B:VendorPrice`, `B:LoadItems`,
+  `B:AddCommand(name, fn, help)`, `B:ParseOnOff`, `B:ShowGraph(itemID, link)`.
+- Options: `B:AddSettings(addonName, title, table, specs)`, called from the plugin's `ADDON_LOADED` (with the table
+  already loaded), adds a "title" subcategory to BetterAHDB's panel with one checkbox per spec
+  (`{key, label, tooltip, default, onChange = fn(B, value), command}`); the value lives in `table[key]` (the plugin's
+  SavedVariables), `default` is written if it's missing, and `command` creates `/bahdb <command> [on|off]`. Returns
+  the `Settings` category, to add other controls. `B:SetSetting(addonName, key, value)` changes one the way the panel
+  does (runs `onChange`); event `SETTING_CHANGED(owner, key, value)`. `B:OpenSettings()`.
+- Shared prices: `B.db.share`, `B:SharePeers()`, `B:ShareStatus()`, `B:ToggleShareLog()`.
 
-Cada plugin guarda lo suyo en sus propias SavedVariables (no en `BetterAHDBDB`), así desinstalarlo no deja datos.
+Each plugin keeps its data in its own SavedVariables (not in `BetterAHDBDB`), so uninstalling it leaves nothing
+behind.
 
-## Desarrollo
+## Development
 
-Los repos de BetterAHDB y de cada plugin, clonados uno al lado del otro en una misma carpeta:
+The repos of BetterAHDB and of each plugin, cloned side by side in one folder:
 
 ```
-BetterAHDB/            # carpeta de trabajo (no es un repo): .editorconfig, .luacheckrc y link.sh compartidos
+BetterAHDB/            # working folder (not a repo): shared .editorconfig, .luacheckrc and link.sh
 ├── BetterAHDB/
 ├── BetterAHDB_Broker/
 └── BetterAHDB_Crafting/
 ```
 
 ```sh
-./link.sh   # symlinks en /Applications/World of Warcraft/_forever_/Interface/AddOns: cada carpeta con su .toc
+./link.sh   # symlinks into /Applications/World of Warcraft/_forever_/Interface/AddOns: each folder with its .toc
 ```
 
-Luego `/reload` en el juego recarga los cambios (archivos nuevos en el `.toc` requieren reiniciar el cliente).
+Then `/reload` in game picks up the changes (new files in the `.toc` need a client restart).
 
-| Archivo | Qué hace |
+| File | What it does |
 |---|---|
-| `Core.lua` | Namespace, eventos, callbacks internos, registro de plugins, saved variables, clave de la casa (`na-pve Horde`), comandos |
-| `Settings.lua` | Panel de opciones (API `Settings` de Blizzard) y comandos on/off, para BetterAHDB y los plugins |
-| `Util.lua` | Formato de dinero y tiempo, min/mediana ponderada |
-| `Database.lua` | Historial por casa: cada scan de los días recientes (últimos 30 scans, hasta 7 días) y un resumen por día durante 180 días, como texto; compactación en lotes por frame |
-| `Suffix.lua` | Sufijos aleatorios: clave `itemID:bonusIDs` del link, reintento de links que faltan |
-| `Scan.lua` | Scan completo, cooldown de 15 min (en un CVar: dura lo mismo que el límite del servidor) |
-| `UI.lua` | Barra de progreso del scan y botón, arriba de la ventana de subastas |
-| `Tooltip.lua` | Precios en el tooltip |
-| `Graph.lua` | Ventana del historial, Alt-click, `/bahdb price` |
-| `Sync.lua` | Precios compartidos: canal, qué mandar, formato binario de los mensajes (cada uno de 255 bytes, independiente), recepción |
-| `ShareLog.lua` | Ventana de debug de los precios compartidos (`/bahdb share debug`) |
-| `NetTest.lua` | Prototipo temporal para compartir scans entre jugadores: `/bahdb nettest size` (tamaño de un scan comprimido) y `nettest send [channel\|whisper\|guild] [segundos]` (límite de envío de mensajes de addon, medido con el eco propio) |
-| `Libs/` | LibStub y LibDeflate 1.0.2 (solo para `NetTest.lua`), copiadas tal cual |
+| `Core.lua` | Namespace, events, internal callbacks, plugin registration, saved variables, auction house key (`na-pve Horde`), commands |
+| `Settings.lua` | Options panel (Blizzard's `Settings` API) and on/off commands, for BetterAHDB and the plugins |
+| `Util.lua` | Money and time formatting, weighted min/median |
+| `Database.lua` | History per auction house: every scan of recent days (last 30 scans, up to 7 days) and a summary per day for 180 days, as text; compaction in batches per frame |
+| `Suffix.lua` | Random suffixes: `itemID:bonusIDs` key from the link, retry of missing links |
+| `Scan.lua` | Full scan, 15 min cooldown (in a CVar: it lasts as long as the server's limit) |
+| `UI.lua` | Scan progress bar and button, above the auction house window |
+| `Tooltip.lua` | Prices in the tooltip |
+| `Graph.lua` | History window, Alt-click, `/bahdb price` |
+| `Sync.lua` | Shared prices: channel, what to send, binary message format (each message 255 bytes, standalone), receiving |
+| `ShareLog.lua` | Debug window for shared prices (`/bahdb share debug`) |
+| `NetTest.lua` | Temporary prototype for sharing scans between players: `/bahdb nettest size` (size of a compressed scan) and `nettest send [channel\|whisper\|guild] [seconds]` (addon message send limit, measured with your own echo) |
+| `Libs/` | LibStub and LibDeflate 1.0.2 (only for `NetTest.lua`), copied as is |
 
-Lint: `luacheck .` (configurado en `.luacheckrc`). El empaquetado usa el BigWigs packager (`.pkgmeta`), que
-reemplaza `@project-version@` por el tag.
+Lint: `luacheck .` (configured in `.luacheckrc`). Packaging uses the BigWigs packager (`.pkgmeta`), which replaces
+`@project-version@` with the tag.
 
-## Pendiente
+## To do
 
-- Corregir commodities: `ReplicateItems` omite parte de sus subastas (8-20% según AHDB). Un browse vacío paginado
-  (el otro scan de Auctionator) trae la cantidad total y el mínimo de cada ítem.
-- Control de tamaño de los datos guardados: con muchas casas y meses de historial el archivo puede crecer hasta lo
-  que WoW no carga ("constant table overflow", visto en AHDB). AHDB borra primero el historial de las variantes de
-  sufijo que hace más tiempo no se ven.
-- Precios compartidos, confianza: hoy se acepta todo lo que llega con formato válido. Falta descartar precios que se
-  alejan mucho de los propios o de lo que mandan otros, e ignorar a un jugador (`/bahdb share ignore`).
-- Precios compartidos, alcance: falta probar con dos personajes a la vez si el límite del canal (1 mensaje/s) es por
-  jugador o del canal entero, y si el canal cruza facciones.
+- Fix commodities: `ReplicateItems` misses some of their auctions (8-20% according to AHDB). An empty paged browse
+  (Auctionator's other scan) gets the total quantity and the lowest price of each item.
+- Saved data size control: with many auction houses and months of history the file can grow past what WoW can load
+  ("constant table overflow", seen in AHDB). AHDB first deletes the history of the suffix variants that haven't been
+  seen for the longest time.
+- Shared prices, trust: today everything that arrives with a valid format is accepted. Still missing: discarding
+  prices far from your own or from what others send, and ignoring a player (`/bahdb share ignore`).
+- Shared prices, reach: still to test with two characters at once whether the channel limit (1 message/s) is per
+  player or for the whole channel, and whether the channel crosses factions.
